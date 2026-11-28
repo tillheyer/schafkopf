@@ -7,8 +7,10 @@ import { rulesSummary } from './RulesScreen';
 
 export type MenuChoice = { kind: 'local' } | { kind: 'create' } | { kind: 'join'; code: string } | { kind: 'rules' };
 
-export function Menu({ name, setName, initialCode, rules, sound, setSound, level, setLevel, onChoose }: {
+export function Menu({ name, setName, initialCode, rules, sound, setSound, level, setLevel, training, setTraining, onChoose }: {
   rules: Rules;
+  training: boolean;
+  setTraining: (on: boolean) => void;
   level: BotLevel;
   setLevel: (l: BotLevel) => void;
   sound: boolean;
@@ -68,6 +70,21 @@ export function Menu({ name, setName, initialCode, rules, sound, setSound, level
             ))}
           </View>
         </View>
+        <Pressable
+          style={styles.trainRow}
+          onPress={() => setTraining(!training)}
+          testID="menu-training"
+          accessibilityRole="switch"
+          accessibilityState={{ checked: training }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={styles.soundLabel}>Trainingsmodus</Text>
+            <Text style={styles.trainHint}>MEGA gibt Tipps und bewertet deine Züge</Text>
+          </View>
+          <View style={[styles.switch, training && styles.switchOn]}>
+            <View style={[styles.knob, training && styles.knobOn]} />
+          </View>
+        </Pressable>
         <Pressable style={[styles.btn, !nameOk && styles.off]} disabled={!nameOk} onPress={() => onChoose({ kind: 'create' })} testID="menu-create">
           <Text style={styles.btnText}>Online-Tisch erstellen</Text>
         </Pressable>
@@ -151,5 +168,7 @@ const styles = StyleSheet.create({
   segOn: { backgroundColor: COLORS.accent },
   segText: { color: COLORS.text, fontWeight: '700', fontSize: 14 },
   segTextOn: { color: '#1b1b1b' },
+  trainRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: -2, marginBottom: 2 },
+  trainHint: { color: COLORS.muted, fontSize: 12 },
   rulesText: { color: COLORS.muted, fontSize: 12, textAlign: 'center', marginTop: 2 },
 });

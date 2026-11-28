@@ -96,6 +96,12 @@ export function chooseMegaAction(full: GameState, me: number, opts: MegaOptions 
       return { type: 'play', player: me, card: legal[best] };
     }
   }
+  return chooseStrongAction(full, me, megaStrongOptions(full, me, opts));
+}
+
+/** Einstellungen, mit denen MEGA den starken Computer rechnen lässt (auch für den Trainingsmodus). */
+export function megaStrongOptions(full: GameState, me: number, opts: MegaOptions = {}): StrongOptions {
+  const net = opts.net ?? megaNet();
   const mix = opts.mix ?? MEGA_MIX;
   const adjust = (cards: CardId[], values: number[]) => {
     const nn = netCardValues(full, me, cards, net);
@@ -108,5 +114,5 @@ export function chooseMegaAction(full: GameState, me: number, opts: MegaOptions 
   // Kontra/Re per Netz-Einschätzung nur auf Wunsch: in Testspielen war das schlechter als die Regeln.
   const kontra = opts.kontra ?? (opts.kontraAt !== undefined ? (st: GameState, p: number) => netValue(st, p, net) > opts.kontraAt! : undefined);
   const re = opts.re ?? (opts.reAt !== undefined ? (st: GameState, p: number) => netValue(st, p, net) > opts.reAt! : undefined);
-  return chooseStrongAction(full, me, { ...opts, adjust, rolloutPolicy, bidMargin, kontra, re });
+  return { ...opts, adjust, rolloutPolicy, bidMargin, kontra, re };
 }
