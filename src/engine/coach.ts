@@ -135,8 +135,9 @@ export function judgeCardAction(advice: CardAdvice, full: GameState, me: number,
   const notes: string[] = [];
   if (advice.double) notes.push(`MEGA hätte vorher noch ${dbl} gegeben. ${doubleReason(view, me, advice.double, true)}`);
   if (advice.cards.length === 1) {
-    if (!notes.length) return null;
-    return { grade: 'info', cost: null, title: `Die Karte war Pflicht – aber MEGA hätte ${dbl} gegeben.`, lines: notes };
+    const forced = `${Cap(withArticle(action.card, 'nom'))} war die einzige erlaubte Karte`;
+    if (!notes.length) return { grade: 'info', cost: null, title: `${forced} – hier gab es nichts zu entscheiden.`, lines: [`${forced}, darum gibt es hier keine Bewertung.`], played: action.card };
+    return { grade: 'info', cost: null, title: `${forced} – aber MEGA hätte vorher ${dbl} gegeben.`, lines: notes, played: action.card };
   }
   const iBest = advice.cards.indexOf(advice.best);
   const iPlayed = advice.cards.indexOf(action.card);
@@ -161,7 +162,7 @@ export function judgeCardAction(advice: CardAdvice, full: GameState, me: number,
   const title =
     grade === 'top'
       ? `${cardName(action.card)} – so gut wie MEGAs Wahl.`
-      : `${GRADE_LABEL[grade]}: kostet etwa ${centText(cost)}. MEGA: ${cardName(advice.best)}.`;
+      : `${GRADE_LABEL[grade]}: ${cardName(action.card)} kostet etwa ${centText(cost)}. MEGA: ${cardName(advice.best)}.`;
   return { ...base, grade, cost, title, lines };
 }
 
@@ -358,6 +359,6 @@ export function judgeBid(advice: BidAdvice, full: GameState, me: number, played:
       ? `${name(played)} ist praktisch genauso gut wie MEGAs Wahl (${name(advice.best)}).`
       : cost === null
         ? `MEGA hätte ${name(advice.best)} gewählt.`
-        : `${GRADE_LABEL[grade]}: kostet etwa ${centText(cost)}. MEGA: ${name(advice.best)}.`;
+        : `${GRADE_LABEL[grade]}: ${played ? contractName(played) : '„Weiter“'} kostet etwa ${centText(cost)}. MEGA: ${name(advice.best)}.`;
   return { grade, cost, title, lines };
 }

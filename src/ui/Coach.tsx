@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Feedback, Grade, GRADE_LABEL, cardName, centText } from '../engine';
 import { CardView } from './CardView';
@@ -21,6 +21,8 @@ export function CoachBar({
   feedback,
   tip,
   thinking,
+  judging,
+  fresh,
   canTip,
   onTip,
   onOpen,
@@ -28,14 +30,25 @@ export function CoachBar({
   feedback: Feedback | null;
   tip: string | null;
   thinking: boolean;
+  judging?: boolean;
+  fresh?: number;
   canTip: boolean;
   onTip: () => void;
   onOpen: () => void;
 }) {
+  // Neue Bewertung: Leiste kurz aufleuchten lassen, damit man sieht, dass sie neu ist.
+  const [glow, setGlow] = useState(false);
+  useEffect(() => {
+    if (!fresh) return;
+    setGlow(true);
+    const t = setTimeout(() => setGlow(false), 1600);
+    return () => clearTimeout(t);
+  }, [fresh]);
   let dot = COLORS.muted;
   let label = 'Training';
   let text = 'MEGA schaut dir zu. Tippe auf „Tipp“, wenn du nicht weiterweißt.';
   if (thinking) text = 'MEGA überlegt …';
+  else if (judging) text = 'MEGA bewertet deinen Zug …';
   else if (tip) {
     dot = GRADE_COLOR.info;
     label = 'Tipp';
@@ -46,7 +59,7 @@ export function CoachBar({
     text = feedback.title.replace(`${label}: `, '');
   }
   return (
-    <View style={styles.bar} testID="coach-bar">
+    <View style={[styles.bar, glow && feedback && !tip ? { borderColor: GRADE_COLOR[feedback.grade], borderWidth: 2 } : null]} testID="coach-bar">
       <Pressable style={styles.barMain} onPress={onOpen} disabled={!feedback && !tip} testID="coach-open">
         <View style={[styles.dot, { backgroundColor: dot }]} />
         <View style={{ flex: 1 }}>
@@ -55,7 +68,7 @@ export function CoachBar({
             {text}
           </Text>
         </View>
-        {(feedback || tip) && !thinking ? <Text style={styles.more}>›</Text> : null}
+        {(feedback || tip) && !thinking && !judging ? <Text style={styles.more}>›</Text> : null}
       </Pressable>
       {canTip && !tip && (
         <Pressable onPress={onTip} style={styles.tipBtn} testID="coach-tip" disabled={thinking}>
