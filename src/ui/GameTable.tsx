@@ -47,6 +47,15 @@ export interface GameTableProps {
   topRight?: React.ReactNode;
   onExit?: () => void;
   offline?: boolean;
+  /** Trainingsmodus: Leiste unter der Ansage, Höhe in Pixeln. */
+  coachBar?: React.ReactNode;
+  coachHeight?: number;
+  /** Karte, die MEGA als Tipp vorschlägt (wird in der Hand markiert). */
+  tipCard?: CardId | null;
+  /** Zusätzliche Ebene über dem Tisch (z.B. Erklärung im Trainingsmodus). */
+  overlay?: React.ReactNode;
+  /** Zusatz im Ergebnis-Fenster. */
+  resultExtra?: React.ReactNode;
 }
 
 /** Hand sortieren: Trümpfe zuerst (stärkste links), dann Farben. */
@@ -156,7 +165,8 @@ export function GameTable(props: GameTableProps) {
   const [shownTrick, setShownTrick] = useState<Trick | null>(null);
   const [showLast, setShowLast] = useState(false);
   const [collecting, setCollecting] = useState(false);
-  const { width, height } = useWindowDimensions();
+  const { width, height: winH } = useWindowDimensions();
+  const height = winH - (props.coachBar ? (props.coachHeight ?? 0) + 4 : 0);
   const prevTricks = useRef(game.tricks.length);
   const prevGameNo = useRef(gameNo);
   const dealtAt = useRef(Date.now());
@@ -268,6 +278,7 @@ export function GameTable(props: GameTableProps) {
       <Text style={styles.announce} testID="announcement">
         {announcement}
       </Text>
+      {props.coachBar}
 
       <View style={styles.table}>
         <Seat player={at(2)} game={game} names={names} style={styles.seatTop} cardW={22} bubble={bubbles[at(2)]} pos="top" gameNo={gameNo} dealing={dealing} />
@@ -339,6 +350,7 @@ export function GameTable(props: GameTableProps) {
               duration={950}
               delay={80}
             >
+            <View style={props.tipCard === c ? { transform: [{ translateY: -10 }] } : null}>
             <CardView
               card={c}
               width={handW}
@@ -351,6 +363,12 @@ export function GameTable(props: GameTableProps) {
                   : onAction({ type: 'play', player: me, card: c })
               }
             />
+            {props.tipCard === c && (
+              <View pointerEvents="none" style={styles.tipBadge}>
+                <Text style={styles.tipBadgeText}>MEGA</Text>
+              </View>
+            )}
+            </View>
             </FlyIn>
             </View>
           ))}
@@ -365,6 +383,7 @@ export function GameTable(props: GameTableProps) {
       </View>
 
       {game.phase === 'finished' && !shownTrick && !justFinished && <ResultPanel {...props} />}
+      {props.overlay}
     </ImageBackground>
   );
 }
@@ -576,7 +595,7 @@ function BidPanel({ game, me, onBid }: { game: GameState; me: number; onBid: (c:
   );
 }
 
-function ResultPanel({ game, me, names, onNext, nextHint, nextDisabled }: GameTableProps) {
+function ResultPanel({ game, me, names, onNext, nextHint, nextDisabled, resultExtra }: GameTableProps) {
   const r = game.result!;
   let body: React.ReactNode;
   if (r.kind === 'zamgeworfen') {
@@ -650,6 +669,7 @@ function ResultPanel({ game, me, names, onNext, nextHint, nextDisabled }: GameTa
     <View style={styles.overlay}>
       <View style={styles.resultPanel} testID="result">
         {body}
+        {resultExtra}
         <Pressable onPress={onNext} disabled={nextDisabled} style={[styles.nextBtn, nextDisabled && { opacity: 0.5 }]} testID="next-game">
           <Text style={styles.nextBtnText}>Nächstes Spiel</Text>
         </Pressable>
@@ -661,6 +681,8 @@ function ResultPanel({ game, me, names, onNext, nextHint, nextDisabled }: GameTa
 
 const styles = StyleSheet.create({
   bgImage: { width: '100%', height: '100%' },
+  tipBadge: { position: 'absolute', bottom: 10, left: 4, zIndex: 5, backgroundColor: '#8ab4f8', borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+  tipBadgeText: { color: '#10223f', fontSize: 10, fontWeight: '900' },
   root: { overflow: 'hidden',  flex: 1, backgroundColor: '#2a1810', paddingTop: 36 },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16 },
   headerSide: { flex: 1 },

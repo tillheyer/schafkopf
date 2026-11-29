@@ -50,13 +50,18 @@ export default function App() {
     setLevelState(l);
     save('schafkopf.level', l);
   };
+  const [training, setTrainingState] = useState(() => load('schafkopf.training') === '1');
+  const setTraining = (on: boolean) => {
+    setTrainingState(on);
+    save('schafkopf.training', on ? '1' : '0');
+  };
   const exit = () => setScreen(null);
 
   let content;
   if (showGallery) content = <CardGallery />;
-  else if (!screen) content = <Menu name={name} setName={setName} initialCode={codeFromUrl()} rules={rules} sound={sound} setSound={setSound} level={level} setLevel={setLevel} onChoose={setScreen} />;
+  else if (!screen) content = <Menu name={name} setName={setName} initialCode={codeFromUrl()} rules={rules} sound={sound} setSound={setSound} level={level} setLevel={setLevel} training={training} setTraining={setTraining} onChoose={setScreen} />;
   else if (screen.kind === 'rules') content = <RulesScreen rules={rules} setRules={setRules} onBack={exit} />;
-  else if (screen.kind === 'local') content = <LocalGame name={name.trim()} rules={rules} level={level} onExit={exit} />;
+  else if (screen.kind === 'local') content = <LocalGame name={name.trim()} rules={rules} level={level} training={training} onExit={exit} />;
   else content = <OnlineGame name={name.trim()} mode={screen} rules={rules} onExit={exit} />;
 
   return (

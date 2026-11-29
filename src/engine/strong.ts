@@ -11,6 +11,7 @@ import {
   trickWinnerIndex,
   trumpOrder,
   trumpPower,
+  sameContract,
 } from './rules';
 import {
   Action,
@@ -69,6 +70,10 @@ export interface StrongOptions {
   re?: (s: GameState, me: number) => boolean;
   /** Sicherheitsabstand beim Reizen in Cent (Standard: Sauspiel 1,5, sonst 6). */
   bidMargin?: { sauspiel: number; other: number };
+  /** Erwarteter Gewinn jeder geprüften Ansage (Trainingsmodus). */
+  onBidScores?: (bids: Contract[], evs: number[]) => void;
+  /** Diese Ansagen beim Reizen auf jeden Fall durchrechnen (Trainingsmodus: die Ansage des Menschen). */
+  extraBids?: Contract[];
 }
 
 /** Kartenwahl beim Durchspielen (jeder Spieler sieht dabei nur seine eigene Sicht der Welt). */
@@ -85,17 +90,24 @@ export function chooseStrongAction(full: GameState, me: number, opts: StrongOpti
   if (s.phase === 'bidding') return { type: 'bid', player: me, contract: chooseStrongBid(s, me, rng, opts) };
   if (s.phase === 'hochzeit') return chooseNormal(s, me);
   if (s.phase !== 'playing') return chooseNormal(s, me);
+  const double = strongDouble(s, me, rng, opts);
+  if (double) return { type: double, player: me };
+  return { type: 'play', player: me, card: chooseStrongCard(s, me, rng, opts) };
+}
+
+/** Würde der starke Computer jetzt Kontra bzw. Re geben? (`s` = Sicht von `me`) */
+export function strongDouble(s: GameState, me: number, rng: Rng = Math.random, opts: StrongOptions = {}): 'kontra' | 're' | null {
   // Kontra nur mit klar starkem Blatt: die Simulation war hier zu optimistisch
   // (in Testspielen Kontra in jedem dritten Spiel, davon nur 45 % gewonnen).
-  if (canKontra(s, me) && (opts.kontra ? opts.kontra(s, me) : wantsKontra(s, me))) return { type: 'kontra', player: me };
+  if (canKontra(s, me) && (opts.kontra ? opts.kontra(s, me) : wantsKontra(s, me))) return 'kontra';
   // Re dagegen per Rechnung: gegen ein zu mutiges Kontra lohnt es sich oft.
   if (canRe(s, me) && opts.re) {
-    if (opts.re(s, me)) return { type: 're', player: me };
+    if (opts.re(s, me)) return 're';
   } else if (canRe(s, me)) {
     const est = estimate(s, me, rng, opts);
-    if (est.winProb >= 0.72 && est.ev > 0) return { type: 're', player: me };
+    if (est.winProb >= 0.72 && est.ev > 0) return 're';
   }
-  return { type: 'play', player: me, card: chooseStrongCard(s, me, rng, opts) };
+  return null;
 }
 
 // =============================================================== Wissen
@@ -702,7 +714,8 @@ export function chooseStrongBid(s: GameState, me: number, rng: Rng = Math.random
   const legal = all.filter((b): b is Contract => b !== null);
   const sie = legal.find((b) => b.kind === 'sie');
   if (sie) return sie;
-  const cands = legal.filter((b) => plausible(hand, b));
+  const extra = opts.extraBids ?? [];
+  const cands = legal.filter((b) => plausible(hand, b) || extra.some((e) => sameContract(e, b)));
   if (!cands.length) return canPass ? null : chooseBid(s, me);
   const n = opts.samples ?? 36;
   // Dieselben Verteilungen für alle Kandidaten (fairer Vergleich).
@@ -730,6 +743,7 @@ export function chooseStrongBid(s: GameState, me: number, rng: Rng = Math.random
   const wsum = weights.reduce((a, b) => a + b, 0) || 1;
   let best: Contract | null = null;
   let bestEv = -Infinity;
+  const evs: number[] = [];
   const bettelCache: (boolean | undefined)[] = [];
   for (const c of cands) {
     let ev = 0;
@@ -758,11 +772,14 @@ export function chooseStrongBid(s: GameState, me: number, rng: Rng = Math.random
       const full = (s.tarif ?? DEFAULT_TARIF).solo * (c.brett ? 2 : 1) * 3 * (s.bock ?? 1);
       ev -= 0.5 * full;
     }
-    if (ev > bestEv) {
+    evs.push(ev);
+    // Vom Menschen gewählte, sonst nicht erwogene Ansagen nur bewerten, nicht selbst wählen.
+    if (ev > bestEv && plausible(hand, c)) {
       bestEv = ev;
       best = c;
     }
   }
+  opts.onBidScores?.(cands, evs);
   // Etwas Sicherheitsabstand: lieber ein klares Spiel als ein Glücksspiel.
   const bm = opts.bidMargin ?? { sauspiel: 1.5, other: 6 };
   const margin = best && best.kind === 'sauspiel' ? bm.sauspiel : bm.other;

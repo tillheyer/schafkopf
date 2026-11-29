@@ -10,3 +10,4 @@ export * from './match';
 export * from './strong';
 export * from './mega';
 export * from './bots';
+export * from './coach';
