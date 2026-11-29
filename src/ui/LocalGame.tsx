@@ -87,6 +87,8 @@ export function LocalGame({ name, rules, level, training, onExit }: { name: stri
             feedback={coach.feedback}
             tip={coach.tip}
             thinking={coach.thinking}
+            judging={coach.judging}
+            fresh={coach.fresh}
             canTip={coach.canTip}
             onTip={coach.showTip}
             onOpen={() => coach.setOpen(true)}
@@ -113,6 +115,10 @@ function useCoach(game: GameState, enabled: boolean) {
   const [thinking, setThinking] = useState(false);
   const [open, setOpen] = useState(false);
   const [log, setLog] = useState<Feedback[]>([]);
+  /** MEGA bewertet gerade den letzten Zug. */
+  const [judging, setJudging] = useState(false);
+  /** Zählt jede neue Bewertung (damit die Leiste kurz aufleuchtet). */
+  const [fresh, setFresh] = useState(0);
   const adviceRef = useRef(advice);
   adviceRef.current = advice;
 
@@ -129,19 +135,22 @@ function useCoach(game: GameState, enabled: boolean) {
   }, [game, myTurn]);
 
   const record = (f: Feedback | null) => {
+    setJudging(false);
     if (!f) return;
     setFeedback(f);
+    setFresh((n) => n + 1);
     setLog((l) => [...l, f]);
   };
 
   /** Eigenen Zug bewerten (`before` = Stand vor dem Zug). */
   const judge = (before: GameState, a: Action) => {
     setTipFor(null);
+    if (before.phase === 'hochzeit' && a.type === 'hochzeit') return;
+    setJudging(true);
     if (a.type === 'kontra' || a.type === 're') {
       setTimeout(() => record(judgeDouble(before, ME, a.type)), 30);
       return;
     }
-    if (before.phase === 'hochzeit') return;
     const ready = adviceRef.current && adviceRef.current.game === before ? adviceRef.current.advice : null;
     // Kurz warten, damit die Karte erst auf den Tisch fliegt, dann rechnen.
     setTimeout(() => {
@@ -154,7 +163,7 @@ function useCoach(game: GameState, enabled: boolean) {
       } else if (a.type === 'play') {
         const adv = ready?.kind === 'card' ? ready : adviseCard(before, ME);
         record(judgeCardAction(adv, before, ME, a));
-      }
+      } else record(null);
     }, 30);
   };
 
@@ -175,10 +184,11 @@ function useCoach(game: GameState, enabled: boolean) {
   const reset = () => {
     setLog([]);
     setFeedback(null);
+    setJudging(false);
     setTipFor(null);
     setOpen(false);
   };
 
   const tip = myTurn && tipFor === game && current ? tipText(current.advice) : null;
-  return { advice: current, feedback, tip, thinking, canTip: myTurn, showTip, judge, open, setOpen, log, reset };
+  return { advice: current, feedback, tip, thinking, judging, fresh, canTip: myTurn, showTip, judge, open, setOpen, log, reset };
 }
